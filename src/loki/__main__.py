@@ -4,7 +4,7 @@
 Scenario commands, one per line (# comments, blank lines ignored; relative paths resolve against the
 scenario file): drop <path>..., remove <path>, maxsize <path> off|2048|1024|512|256,
 outsize <path> WxH [stretch|contain|pad] [R,G,B,A|default] [align] | outsize <path> off (no #RRGGBB: # starts a comment), toggle <path>,
-sort <column> [asc|desc], allon, alloff, convertall, converter loki|bohemia, tool <path>, touch <path>, move <from> <to>, ls <dir>, paainfo <png path>,
+sort <column> [asc|desc], allon, alloff, convertall, forceconvertall, converter loki|bohemia, tool <path>, touch <path>, move <from> <to>, ls <dir>, paainfo <png path>,
 wait <seconds>, idle [timeout], restart, about, dump. Quote a path that has spaces. Waits use the real clock
 and are bounded, so a stuck step fails the run instead of hanging it. `idle` (default 60 s) pumps until no
 listed file is changed-but-unsettled, no conversion is queued or running and no event is unapplied, then
@@ -116,8 +116,8 @@ def run_scenario(scenario: Path, settings_path: str, out=print, err=sys.stderr) 
                     app.set_all(True)
                 elif cmd == "alloff":
                     app.set_all(False)
-                elif cmd == "convertall":
-                    app.convert_all()
+                elif cmd in ("convertall", "forceconvertall"):
+                    app.convert_all(force=cmd == "forceconvertall")
                     _pump_until(app, lambda a=app: not a.converting, CONVERT_TIMEOUT, "convert all")
                 elif cmd == "converter":
                     if arg not in core.CONVERTERS:

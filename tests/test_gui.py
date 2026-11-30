@@ -104,6 +104,36 @@ def test_delete_key_and_remove_button_remove_selected_rows_only(tk_root, tmp_pat
     app.close()
 
 
+def test_bulk_buttons_redraw_at_once(tk_root, tmp_path):
+    """Each button is invoked and the window read straight after, with no tick or update in between."""
+    app, win = make_win(tk_root, tmp_path)
+    win.convert_btn.invoke()
+    assert win.status_var.get().startswith("Nothing to convert")  # empty list: message shows at once
+    app.add_files(pngs(tmp_path / "tex", 3))
+    win._tick()
+
+    def toggles():
+        return [win.tree.item(i, "values")[0] for i in win.tree.get_children()]
+
+    win.all_on_btn.invoke()
+    assert toggles() == ["☑ On"] * 3
+    win.all_off_btn.invoke()
+    assert toggles() == ["☐ Off"] * 3
+    win.all_on_btn.invoke()
+    assert toggles() == ["☑ On"] * 3
+
+    win.remove_btn.invoke()  # nothing highlighted: list unchanged, status says how to pick rows
+    assert len(win.tree.get_children()) == 3
+    assert win.status_var.get() == app_mod.REMOVE_HINT
+    assert "Shift+click" in win.status_var.get()
+
+    win.tree.selection_set(list(win.tree.get_children())[:2])
+    win.remove_btn.invoke()
+    assert [win.tree.item(i, "values")[1] for i in win.tree.get_children()] == ["t02.png"]
+    assert win.status_var.get() == "Removed 2 files from the list"
+    app.close()
+
+
 def test_max_size_menu_changes_only_that_row(tk_root, tmp_path):
     files = pngs(tmp_path / "tex", 2)
     app, win = make_win(tk_root, tmp_path)

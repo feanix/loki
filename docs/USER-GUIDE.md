@@ -24,8 +24,9 @@ Click a column header to sort the list by it; click again to reverse. An arrow m
 ## Buttons
 
 - **Convert all**: converts every listed PNG that needs it, in one go, each at its own max size.
+- **Force convert all**: converts every listed PNG, including those already Up to date, each at its own max size. Rows that Convert all skips (two sources for one PAA, needing Arma 3 Tools, missing source) are skipped here too.
 - **All on / All off**: turn Auto watch on or off for every listed PNG.
-- **Remove**: takes the selected rows off the list (the Delete key does the same). The PNG and its PAA stay on disk, and Loki stops watching that file.
+- **Remove**: takes the selected rows off the list (the Delete key does the same; with no rows selected the status line tells you to select some first). The PNG and its PAA stay on disk, and Loki stops watching that file.
 - **About**: version and license.
 
 The list, each file's max size and each file's Auto watch switch are remembered between runs. A listed file that is gone when Loki starts stays in the list as "Missing" and comes back to life if the file returns.

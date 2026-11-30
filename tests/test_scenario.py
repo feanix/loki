@@ -95,7 +95,7 @@ def test_criterion1_no_folder_anywhere(env):
     r = run(env, "dump\n")
     assert r.returncode == 0, r.stderr
     (d,) = blocks(r.stdout)
-    assert d[0] == "controls: Converter, Convert all, All on, All off, Remove, About"
+    assert d[0] == "controls: Converter, Convert all, Force convert all, All on, All off, Remove, About"
     assert d[1] == "columns: Auto watch, File, Folder, Size, Max size, Output size, Status"
     assert "  files: 0" in d
     text = r.stdout.lower()
@@ -405,3 +405,18 @@ def test_crash_handler_headless_writes_log_no_dialog(tmp_path, monkeypatch, caps
     assert m.main(["--scenario", "x.scn"]) == 1  # headless: a Tk dialog here would hang the test
     text = (tmp_path / "Loki" / "crash.log").read_text(encoding="utf-8")
     assert "ZeroDivisionError" in text and text.startswith("Loki ")
+
+
+def test_forceconvertall_runs_the_up_to_date_rows_again_and_counts_like_convertall(env):
+    tex = env["tex"]
+    a = tex / "a.png"
+    r = run(
+        env,
+        with_tool(env, f"drop {a} {tex / 'odd.png'}\nconvertall\ndump\nforceconvertall\ndump\n"),
+    )
+    assert r.returncode == 0, r.stderr
+    first, second = blocks(r.stdout)[:2]
+    assert "status: Converted 1 file(s)" in first  # the flagged odd.png is not counted
+    assert "status: Converted 1 file(s)" in second  # forced: a.png again, odd.png still skipped
+    assert row(second, "a.png").split(" | ")[3] == "up_to_date"
+    assert row(second, "odd.png").split(" | ")[3].startswith("flagged")

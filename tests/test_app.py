@@ -412,7 +412,7 @@ def test_digest_shape(tmp_path, tree):
     app.toggle([app.rows[0].key])
     app.set_max_size([app.rows[1].key], 512)
     lines = app.digest().splitlines()
-    assert lines[0] == "controls: Converter, Convert all, All on, All off, Remove, About"
+    assert lines[0] == "controls: Converter, Convert all, Force convert all, All on, All off, Remove, About"
     assert lines[1] == "columns: Auto watch, File, Folder, Size, Max size, Output size, Status"
     assert "  tool_found: yes" in lines and "  files: 2" in lines
     assert f"  {tree / 'a.png'} | max=off ▾ | auto watch=☑ on | needs_converting | 64x64" in lines
@@ -751,4 +751,52 @@ def test_selection_survives_resort(tmp_path, tree):
     app.selection = [key]
     app.sort_by("file", True)
     assert app.selection == [key] and app.rows[-1].key == key
+    app.close()
+
+
+@pytest.mark.usefixtures("cat_is_handed_over")
+def test_force_convert_all_reconverts_up_to_date_rows_and_convert_all_does_not(tmp_path, monkeypatch):
+    calls = []
+
+    def convert(png, tool, max_size=None, converter=None):
+        png = Path(png)
+        calls.append(png.name)
+        png.with_suffix(".paa").write_bytes(paa_for_png(png, max_size))
+        return core.ConvertResult(png, png.with_suffix(".paa"), True, None, converter="loki")
+
+    monkeypatch.setattr(core, "convert", convert)
+    root = tmp_path / "force"
+    good = make_png(root / "good.png")
+    dup = make_png(root / "dup.png")
+    Image.new("RGB", (64, 64)).save(root / "dup.jpg")  # two sources for dup.paa: both rows are flagged
+    needs_tool = root / "noise_cat.png"  # only ImageToPAA can take it (see test_summary_counts_needs_tool_rows)
+    Image.new("RGB", (64, 64), (9, 9, 9)).save(needs_tool)
+    app = make_app(tmp_path, find_tool=no_tool)
+    app.set_converter(core.LOKI)
+    app.add_files([good, dup, needs_tool])
+    st = {r.name: r.status for r in app.rows}
+    assert st["good.png"] == core.NEEDS_CONVERTING and st["dup.png"] == core.FLAGGED
+    assert st["noise_cat.png"] == core.NEEDS_TOOL
+    app.convert_all()
+    wait_for(app, lambda: not app.converting)
+    assert calls == ["good.png"]
+    assert app.message == "Converted 1 file(s), 1 need Arma 3 Tools"
+    assert by_name(app)["good.png"].status == core.UP_TO_DATE
+    paa = good.with_suffix(".paa")
+    os.utime(paa, (1, 1))  # an old mtime shows a rewrite; the row stays Up to date (the png is older still)
+    os.utime(good, (0, 0))
+    calls.clear()
+    app.convert_all()  # plain: nothing to do for the up-to-date row
+    wait_for(app, lambda: not app.converting)
+    assert calls == [] and paa.stat().st_mtime == 1
+    assert app.message == "Converted 0 file(s), 1 need Arma 3 Tools"
+    app.convert_all(force=True)
+    wait_for(app, lambda: not app.converting)
+    assert calls == ["good.png"]  # the flagged and needs-tool rows are skipped as for Convert all
+    assert paa.stat().st_mtime > 1
+    assert app.message == "Converted 1 file(s), 1 need Arma 3 Tools"
+    row = by_name(app)["good.png"]
+    assert row.status == core.UP_TO_DATE and row.made_by == "loki"
+    assert app.settings.files()[0].made_by == "loki"
+    assert not app.converting and app.progress is None
     app.close()

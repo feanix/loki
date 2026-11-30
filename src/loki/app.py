@@ -32,8 +32,9 @@ TOOL_MISSING_HINT = "ImageToPAA.exe not found. Install Arma 3 Tools from Steam, 
 CONVERTER_LABELS = {core.LOKI: "Loki converter", core.BOHEMIA: "Bohemia ImageToPAA"}  # dropdown text
 MADE_BY_LABELS = {core.LOKI: "Loki", core.BOHEMIA: "Bohemia"}  # row status suffix
 EMPTY_HINT = "Drag PNG, TGA or JPG files here"
+REMOVE_HINT = "Select the rows to remove first (click, Shift+click or Ctrl+click)."
 # The window's controls and columns, named once so the view and the digest cannot drift apart.
-CONTROLS = ("Converter", "Convert all", "All on", "All off", "Remove", "About")
+CONTROLS = ("Converter", "Convert all", "Force convert all", "All on", "All off", "Remove", "About")
 DROPDOWN_ARROW = "▾"  # small down triangle
 COLUMNS = ("Auto watch", "File", "Folder", "Size", "Max size", "Output size", "Status")
 SIZE_SIDES: tuple[int, ...] = tuple(1 << n for n in range(13))  # 1 to 4096: the output size dropdown values
@@ -317,6 +318,9 @@ class App:
         """Take files off the list. The png and paa on disk are never touched."""
         try:
             keys = set(keys)
+            if not keys:  # Remove with nothing highlighted: say how to pick rows instead of staying silent
+                self.message = REMOVE_HINT
+                return
             gone = [r.key for r in self.rows if r.key in keys]
             if gone:
                 self.settings.remove_files(gone)
@@ -440,9 +444,10 @@ class App:
         except Exception as exc:  # noqa: BLE001
             self._fail(exc)
 
-    def convert_all(self) -> bool:
+    def convert_all(self, force: bool = False) -> bool:
         """Submit every needs-converting listed png to the pool; returns at once. The run is done
-        when the last of them reports (pump applies the results one by one)."""
+        when the last of them reports (pump applies the results one by one). `force` also submits
+        the up-to-date ones (core.convert always rewrites the .paa); the skips are unchanged."""
         if self.converting:
             return False
         if self.converter == core.BOHEMIA and not self.tool:
@@ -451,7 +456,8 @@ class App:
         if not self.rows:
             self.message = "Nothing to convert: " + EMPTY_HINT.lower() + "."
             return False
-        need = [r for r in self.rows if self.entries[r.key].status == core.NEEDS_CONVERTING]
+        take = (core.NEEDS_CONVERTING, core.UP_TO_DATE) if force else (core.NEEDS_CONVERTING,)
+        need = [r for r in self.rows if self.entries[r.key].status in take]
         todo = [r for r in need if r.status != core.NEEDS_TOOL]  # those wait for Arma 3 Tools: not submitted
         self.message = ""
         self._all_pending = {r.key for r in todo}

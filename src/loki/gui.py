@@ -215,10 +215,14 @@ class MainWindow:
 
         self.bulk = bulk = ttk.Frame(r)
         bulk.pack(fill="x", **pad)
-        self.convert_btn = ttk.Button(bulk, text="Convert all", command=self.app.convert_all)
+        self.convert_btn = ttk.Button(bulk, text="Convert all", command=self.convert_all)
         self.convert_btn.pack(side="left")
-        ttk.Button(bulk, text="All on", command=lambda: self.app.set_all(True)).pack(side="left", padx=(16, 0))
-        ttk.Button(bulk, text="All off", command=lambda: self.app.set_all(False)).pack(side="left", padx=4)
+        self.force_btn = ttk.Button(bulk, text="Force convert all", command=lambda: self.convert_all(force=True))
+        self.force_btn.pack(side="left", padx=4)
+        self.all_on_btn = ttk.Button(bulk, text="All on", command=lambda: self.set_all(True))
+        self.all_on_btn.pack(side="left", padx=(16, 0))
+        self.all_off_btn = ttk.Button(bulk, text="All off", command=lambda: self.set_all(False))
+        self.all_off_btn.pack(side="left", padx=4)
         self.remove_btn = ttk.Button(bulk, text="Remove", command=self.remove_selected)
         self.remove_btn.pack(side="left", padx=(16, 0))
         ttk.Button(bulk, text="About", command=self.show_about).pack(side="right")
@@ -300,6 +304,16 @@ class MainWindow:
             self.app.set_tool(path)
             self._refresh()
 
+    # The bulk buttons redraw after acting: the tree and status line only change in _refresh, so without it
+    # a result (or a message such as "Nothing to convert") would wait for the next tick.
+    def convert_all(self, force: bool = False) -> None:
+        self.app.convert_all(force=force)
+        self._refresh()
+
+    def set_all(self, on: bool) -> None:
+        self.app.set_all(on)
+        self._refresh()
+
     def remove_selected(self) -> None:
         self.app.remove(self._selected_keys())
         self._refresh()
@@ -377,7 +391,8 @@ class MainWindow:
 
     def _refresh(self) -> None:
         app = self.app
-        self.convert_btn.state(["disabled"] if app.converting else ["!disabled"])
+        for btn in (self.convert_btn, self.force_btn):
+            btn.state(["disabled"] if app.converting else ["!disabled"])
         self.converter_var.set(CONVERTER_LABELS[app.converter])
         if not app.tool_warning:
             self.tool_row.pack_forget()
